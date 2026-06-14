@@ -15,7 +15,7 @@ use crate::nu::{
     DEFAULT_MAX_OUTPUT_BYTES, DEFAULT_TIMEOUT_MS, clamp_max_output_bytes, clamp_timeout_ms,
 };
 
-const GIT_CRLF_ADVICE: &str = "advice.convertCRLF=false";
+const GIT_CRLF_ADVICE: &str = "core.safecrlf=false";
 
 #[derive(Debug, Clone)]
 pub struct GitRunOptions {
@@ -546,5 +546,61 @@ where
     CapturedOutput {
         text: String::from_utf8_lossy(&output).to_string(),
         truncated,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitize_git_output_removes_crlf_warnings() {
+        let output = [
+            "warning: in the working copy of 'plan.md', LF will be replaced by CRLF the next time Git touches it",
+            "warning: in the working copy of '.gitignore', LF will be replaced by CRLF the next time Git touches it",
+            "real stderr line",
+        ]
+        .join("\n");
+
+        assert_eq!(sanitize_git_output(&output), "real stderr line");
+    }
+
+    #[tokio::test]
+    async fn run_git_suppresses_crlf_warnings() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo = temp.path();
+        std::fs::write(repo.join("file.txt"), "one\ntwo\n").unwrap();
+
+        let init = run_git(GitRunOptions {
+            args: vec!["init".to_owned(), "--quiet".to_owned()],
+            cwd: Some(repo.to_path_buf()),
+            timeout_ms: None,
+            max_output_bytes: None,
+        })
+        .await;
+        assert!(init.ok, "{init:?}");
+
+        let config = run_git(GitRunOptions {
+            args: vec![
+                "config".to_owned(),
+                "core.autocrlf".to_owned(),
+                "true".to_owned(),
+            ],
+            cwd: Some(repo.to_path_buf()),
+            timeout_ms: None,
+            max_output_bytes: None,
+        })
+        .await;
+        assert!(config.ok, "{config:?}");
+
+        let add = run_git(GitRunOptions {
+            args: vec!["add".to_owned(), "file.txt".to_owned()],
+            cwd: Some(repo.to_path_buf()),
+            timeout_ms: None,
+            max_output_bytes: None,
+        })
+        .await;
+        assert!(add.ok, "{add:?}");
+        assert_eq!(add.stderr, "");
     }
 }
