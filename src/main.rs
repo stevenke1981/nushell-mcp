@@ -1,7 +1,7 @@
 use rmcp::{ServiceExt, transport::stdio};
 use serde_json::json;
 
-use nushell_mcp::{nu::get_nu_version, server::NushellServer};
+use nushell_mcp::{nu::get_nu_version, server::NushellServer, update::update_report};
 
 #[tokio::main]
 async fn main() {
@@ -31,9 +31,13 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             );
             Ok(())
         }
+        [command, flag] if command == "update" && flag == "--json" => {
+            println!("{}", serde_json::to_string_pretty(&update_report())?);
+            Ok(())
+        }
         [flag] if flag == "--help" || flag == "-h" || flag == "help" => {
             println!(
-                "nushell-mcp {}\n\nUsage:\n  nushell-mcp                 Start stdio MCP server\n  nushell-mcp --version       Print server version\n  nushell-mcp health --json   Print JSON health report\n\nEnvironment:\n  NUSHELL_MCP_NU_PATH         Path to nu/nu.exe when it is not on PATH",
+                "nushell-mcp {}\n\nUsage:\n  nushell-mcp                 Start stdio MCP server\n  nushell-mcp --version       Print server version\n  nushell-mcp health --json   Print JSON health report\n  nushell-mcp update --json   Print machine-readable update instructions\n\nEnvironment:\n  NUSHELL_MCP_NU_PATH         Path to nu/nu.exe when it is not on PATH",
                 env!("CARGO_PKG_VERSION")
             );
             Ok(())
