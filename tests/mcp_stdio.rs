@@ -144,6 +144,10 @@ fn stdio_initialize_lists_tools_and_calls_version() {
             "git_status",
             "git_tree",
             "nu_eval",
+            "nu_find",
+            "nu_grep",
+            "nu_ls",
+            "nu_read",
             "nu_script",
             "nu_version"
         ]

@@ -11,6 +11,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::git;
 use crate::nu::{NuRunMode, NuRunOptions, get_nu_version, run_nushell};
+use crate::nu_tools::{
+    NuFindOptions, NuGrepOptions, NuLsOptions, NuReadOptions, NuToolCommon, nu_find, nu_grep,
+    nu_ls, nu_read,
+};
 
 #[derive(Debug, Clone)]
 pub struct NushellServer {
@@ -157,6 +161,94 @@ pub struct GitPrecommitReviewInput {
     pub cwd: Option<String>,
     /// Maximum staged diff characters to capture.
     pub max_chars: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct NuGrepInput {
+    /// Regex pattern to search.
+    pub pattern: String,
+    /// File path, or directory when recursive is true. Defaults to current directory.
+    pub path: Option<String>,
+    /// Search recursively with Nushell glob.
+    pub recursive: Option<bool>,
+    /// Use case-insensitive regex matching.
+    pub ignore_case: Option<bool>,
+    /// Prefix matches with line numbers.
+    pub line_number: Option<bool>,
+    /// Maximum result lines. Defaults to 200.
+    pub max_lines: Option<u64>,
+    /// Optional working directory for Nushell.
+    pub cwd: Option<String>,
+    /// Command timeout in milliseconds. Defaults to 30000 and is capped at 120000.
+    pub timeout_ms: Option<u64>,
+    /// Maximum bytes captured per stdout/stderr stream. Defaults to 1048576.
+    pub max_output_bytes: Option<usize>,
+    /// Optional Nushell executable path. Defaults to NUSHELL_MCP_NU_PATH or nu from PATH.
+    pub nu_path: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct NuFindInput {
+    /// Directory to search. Defaults to current directory.
+    pub path: Option<String>,
+    /// Optional filename regex/substring pattern applied to basename.
+    pub name: Option<String>,
+    /// Optional extension filter, with or without leading dot.
+    pub extension: Option<String>,
+    /// Entry type: `any`, `file`, or `directory`.
+    pub entry_type: Option<String>,
+    /// Search recursively with Nushell glob. Defaults to true.
+    pub recursive: Option<bool>,
+    /// Maximum results. Defaults to 200.
+    pub max_results: Option<u64>,
+    /// Optional working directory for Nushell.
+    pub cwd: Option<String>,
+    /// Command timeout in milliseconds. Defaults to 30000 and is capped at 120000.
+    pub timeout_ms: Option<u64>,
+    /// Maximum bytes captured per stdout/stderr stream. Defaults to 1048576.
+    pub max_output_bytes: Option<usize>,
+    /// Optional Nushell executable path. Defaults to NUSHELL_MCP_NU_PATH or nu from PATH.
+    pub nu_path: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct NuReadInput {
+    /// File path to read.
+    pub file: String,
+    /// Read mode: `head`, `tail`, or `cat`.
+    pub mode: Option<String>,
+    /// Lines to return. Defaults to 50.
+    pub lines: Option<u64>,
+    /// Lines to skip before head/cat. Defaults to 0.
+    pub offset: Option<u64>,
+    /// Prefix returned lines with line numbers. Defaults to true.
+    pub line_numbers: Option<bool>,
+    /// Optional working directory for Nushell.
+    pub cwd: Option<String>,
+    /// Command timeout in milliseconds. Defaults to 30000 and is capped at 120000.
+    pub timeout_ms: Option<u64>,
+    /// Maximum bytes captured per stdout/stderr stream. Defaults to 1048576.
+    pub max_output_bytes: Option<usize>,
+    /// Optional Nushell executable path. Defaults to NUSHELL_MCP_NU_PATH or nu from PATH.
+    pub nu_path: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct NuLsInput {
+    /// Directory to list. Defaults to current directory.
+    pub path: Option<String>,
+    /// Include hidden files.
+    pub all: Option<bool>,
+    /// Keep full Nushell ls columns. Defaults to true.
+    pub long: Option<bool>,
+    /// Optional working directory for Nushell.
+    pub cwd: Option<String>,
+    /// Command timeout in milliseconds. Defaults to 30000 and is capped at 120000.
+    pub timeout_ms: Option<u64>,
+    /// Maximum bytes captured per stdout/stderr stream. Defaults to 1048576.
+    pub max_output_bytes: Option<usize>,
+    /// Optional Nushell executable path. Defaults to NUSHELL_MCP_NU_PATH or nu from PATH.
+    pub nu_path: Option<String>,
 }
 
 #[tool_router(router = tool_router)]
@@ -375,6 +467,133 @@ impl NushellServer {
     ) -> Result<CallToolResult, McpError> {
         json_result(git::git_precommit_review(input.cwd.map(PathBuf::from), input.max_chars).await)
     }
+
+    #[tool(
+        name = "nu_grep",
+        description = "Search file contents using Nushell open/lines/regex helpers."
+    )]
+    pub async fn nu_grep(
+        &self,
+        Parameters(input): Parameters<NuGrepInput>,
+    ) -> Result<CallToolResult, McpError> {
+        if input.pattern.trim().is_empty() {
+            return Err(McpError::invalid_params("pattern must not be empty", None));
+        }
+
+        json_result(
+            nu_grep(NuGrepOptions {
+                pattern: input.pattern,
+                path: input.path,
+                recursive: input.recursive.unwrap_or(false),
+                ignore_case: input.ignore_case.unwrap_or(false),
+                line_number: input.line_number.unwrap_or(true),
+                max_lines: input.max_lines,
+                common: common_from(
+                    input.cwd,
+                    input.timeout_ms,
+                    input.max_output_bytes,
+                    input.nu_path,
+                ),
+            })
+            .await,
+        )
+    }
+
+    #[tool(
+        name = "nu_find",
+        description = "Find files or directories using Nushell glob/path helpers."
+    )]
+    pub async fn nu_find(
+        &self,
+        Parameters(input): Parameters<NuFindInput>,
+    ) -> Result<CallToolResult, McpError> {
+        let entry_type = input.entry_type.clone().unwrap_or_else(|| "any".to_owned());
+        if !matches!(entry_type.as_str(), "any" | "file" | "directory") {
+            return Err(McpError::invalid_params(
+                "entry_type must be one of: any, file, directory",
+                None,
+            ));
+        }
+
+        json_result(
+            nu_find(NuFindOptions {
+                path: input.path,
+                name: input.name,
+                extension: input.extension,
+                entry_type: Some(entry_type),
+                recursive: input.recursive.unwrap_or(true),
+                max_results: input.max_results,
+                common: common_from(
+                    input.cwd,
+                    input.timeout_ms,
+                    input.max_output_bytes,
+                    input.nu_path,
+                ),
+            })
+            .await,
+        )
+    }
+
+    #[tool(
+        name = "nu_read",
+        description = "Read file head, tail, or first lines using Nushell."
+    )]
+    pub async fn nu_read(
+        &self,
+        Parameters(input): Parameters<NuReadInput>,
+    ) -> Result<CallToolResult, McpError> {
+        if input.file.trim().is_empty() {
+            return Err(McpError::invalid_params("file must not be empty", None));
+        }
+        let mode = input.mode.unwrap_or_else(|| "head".to_owned());
+        if !matches!(mode.as_str(), "head" | "tail" | "cat") {
+            return Err(McpError::invalid_params(
+                "mode must be one of: head, tail, cat",
+                None,
+            ));
+        }
+
+        json_result(
+            nu_read(NuReadOptions {
+                file: input.file,
+                mode,
+                lines: input.lines,
+                offset: input.offset,
+                line_numbers: input.line_numbers.unwrap_or(true),
+                common: common_from(
+                    input.cwd,
+                    input.timeout_ms,
+                    input.max_output_bytes,
+                    input.nu_path,
+                ),
+            })
+            .await,
+        )
+    }
+
+    #[tool(
+        name = "nu_ls",
+        description = "List directory contents using Nushell ls."
+    )]
+    pub async fn nu_ls(
+        &self,
+        Parameters(input): Parameters<NuLsInput>,
+    ) -> Result<CallToolResult, McpError> {
+        json_result(
+            nu_ls(NuLsOptions {
+                path: input.path,
+                all: input.all.unwrap_or(false),
+                long: input.long.unwrap_or(true),
+                common: common_from(
+                    input.cwd,
+                    input.timeout_ms,
+                    input.max_output_bytes,
+                    input.nu_path,
+                ),
+            })
+            .await,
+        )
+    }
 }
 
 #[tool_handler(router = self.tool_router)]
@@ -398,4 +617,18 @@ where
     let text = serde_json::to_string_pretty(&value)
         .map_err(|error| McpError::internal_error(error.to_string(), None))?;
     Ok(CallToolResult::success(vec![Content::text(text)]))
+}
+
+fn common_from(
+    cwd: Option<String>,
+    timeout_ms: Option<u64>,
+    max_output_bytes: Option<usize>,
+    nu_path: Option<String>,
+) -> NuToolCommon {
+    NuToolCommon {
+        cwd: cwd.map(PathBuf::from),
+        timeout_ms,
+        max_output_bytes,
+        nu_path,
+    }
 }
