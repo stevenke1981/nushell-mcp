@@ -55,7 +55,8 @@ try {
     Send-JsonLine @{ jsonrpc = "2.0"; id = 2; method = "tools/list"; params = @{} }
     $tools = Read-JsonLine
     $names = @($tools.result.tools | ForEach-Object { $_.name } | Sort-Object)
-    if (($names -join ",") -ne "nu_eval,nu_script,nu_version") {
+    $expected = "git_branch,git_commit,git_diff,git_log,git_precommit_review,git_stash,git_status,git_tree,nu_eval,nu_find,nu_grep,nu_ls,nu_read,nu_script,nu_version"
+    if (($names -join ",") -ne $expected) {
         throw "Unexpected tools: $($names -join ',')"
     }
 
