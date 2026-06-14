@@ -31,6 +31,75 @@
 5. `feat(mcp): expose nushell tools`
 6. `test(mcp): add stdio smoke coverage`
 7. `docs: document install and client configuration`
+8. `docs(spec): add git and nushell helper tool plan`
+9. `feat(git): add git workflow tools`
+10. `feat(nu): add nushell convenience tools`
+11. `docs: document expanded tool set`
+
+## Addendum: Reference Plugin Feature Import
+
+Reference repositories:
+
+- `https://github.com/stevenke1981/git-opencode-plugin.git`
+- `https://github.com/stevenke1981/git-bash-opencode-plugin.git`
+
+Feature mapping:
+
+- `gitStatus`, `gitDiff`, `gitLog`, `gitTree`, `gitBranch`, `gitCommit`, `gitStash`, `gitPrecommitReview` become MCP tools `git_status`, `git_diff`, `git_log`, `git_tree`, `git_branch`, `git_commit`, `git_stash`, `git_precommit_review`.
+- `bashGrep`, `bashFind`, `bashRead`, `bashLs` become Nushell-backed MCP tools `nu_grep`, `nu_find`, `nu_read`, `nu_ls`.
+- `bashExec` and `bashScript` are already covered by `nu_eval` and `nu_script`.
+- Plugin hook/context injection is not copied because this project is an MCP server, not an OpenCode plugin.
+
+## Task 7: Add Git Workflow Tools
+
+**Files:**
+- Create: `src/git.rs`
+- Modify: `src/lib.rs`
+- Modify: `src/server.rs`
+- Modify: `tests/mcp_stdio.rs`
+
+- [ ] Add a Git runner that invokes `git` with argument vectors, supports cwd, timeout, max output bytes, and sanitizes `warning: in the working copy of ...` lines.
+- [ ] Implement `git_status`, `git_diff`, `git_log`, `git_tree`, `git_branch`, `git_commit`, `git_stash`, and `git_precommit_review` tool handlers.
+- [ ] Ensure `git_commit` writes commit messages to a temporary file and never shells out through `git commit -m`.
+- [ ] Update MCP smoke test expected tools list from 3 tools to 15 tools.
+- [ ] Run `cargo test --all-targets`.
+- [ ] Commit: `feat(git): add git workflow tools`
+
+## Task 8: Add Nushell Convenience Tools
+
+**Files:**
+- Create: `src/nu_tools.rs`
+- Modify: `src/lib.rs`
+- Modify: `src/server.rs`
+- Modify: `README.md`
+
+- [ ] Implement command builders for `nu_grep`, `nu_find`, `nu_read`, and `nu_ls`.
+- [ ] Tool handlers must delegate to `run_nushell` rather than adding another shell transport.
+- [ ] Keep tool input schemas typed with `schemars`.
+- [ ] Run `cargo test --all-targets`.
+- [ ] Commit: `feat(nu): add nushell convenience tools`
+
+## Task 9: Documentation and Full Verification
+
+**Files:**
+- Modify: `README.md`
+- Modify: `docs/spec.md`
+- Modify: `lessons.md` only if a real reusable lesson is found.
+
+- [ ] Document all 15 tools.
+- [ ] Run sequential final verification:
+
+```powershell
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" fmt --check
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" test --all-targets
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" clippy --all-targets -- -D warnings
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" build --release
+```
+
+- [ ] Run release binary `--version`.
+- [ ] Run `scripts/mcp_smoke.ps1` against release binary.
+- [ ] Run `rust-rmcp-mcp-server/scripts/opencode_tools_list_smoke.ps1` against release binary.
+- [ ] Commit: `docs: document expanded tool set`
 
 ## Task 1: Initialize Rust Crate Metadata
 

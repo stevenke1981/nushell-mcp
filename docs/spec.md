@@ -28,6 +28,8 @@ Build `nushell-mcp`, a Rust stdio MCP server that lets trusted local MCP clients
 
 ## Tools
 
+### Nushell Core Tools
+
 ### `nu_version`
 
 Checks Nushell availability by running `nu --version`.
@@ -97,6 +99,28 @@ Input:
 }
 ```
 
+### Nushell Convenience Tools
+
+Inspired by `git-bash-opencode-plugin`, these tools provide common read/search/list operations through Nushell so agents do not need to hand-write common shell snippets.
+
+- `nu_grep`: search file contents with pattern, path, recursive, ignore-case, line-number, and max-lines options.
+- `nu_find`: find files/directories by path, name substring, extension, type, depth, and max-results options.
+- `nu_read`: read file head, tail, or full content with optional line numbers.
+- `nu_ls`: list directory contents with optional hidden and long output.
+
+### Git Workflow Tools
+
+Inspired by `git-opencode-plugin`, these tools wrap common Git workflows with quiet output and CRLF-warning cleanup:
+
+- `git_status`: working tree status, optionally porcelain.
+- `git_diff`: unstaged, staged, or ref diff.
+- `git_log`: recent commits, oneline or full.
+- `git_tree`: commit graph with optional `--all` and ref.
+- `git_branch`: list, create, or switch branches.
+- `git_commit`: stage specific files or all files and commit using a temporary message file.
+- `git_stash`: push, pop, list, or drop stashes.
+- `git_precommit_review`: summarize staged diff and return a bounded review body.
+
 ## CLI Commands
 
 - `nushell-mcp`: start stdio MCP server.
@@ -122,3 +146,4 @@ This server intentionally executes arbitrary Nushell code. It is suitable only f
 - `cargo build --release`
 - Unit tests for argument building, timeout clamping, output truncation, non-zero exits, spawn errors, and timeout.
 - MCP smoke test that starts the release binary over stdio, initializes it, lists tools, and calls `nu_version` using a fake Nushell executable.
+- MCP smoke test must assert the full tool set and verify OpenCode-compatible JSON schemas.
