@@ -1,0 +1,124 @@
+# Nushell MCP Server Spec
+
+## Goal
+
+Build `nushell-mcp`, a Rust stdio MCP server that lets trusted local MCP clients run Nushell commands through explicit, structured tools.
+
+## Non-Goals
+
+- Do not implement a remote HTTP/SSE MCP server in the first version.
+- Do not sandbox Nushell beyond process-level timeout, output limits, and explicit command arguments.
+- Do not auto-install Nushell.
+- Do not emit logs to stdout while running in MCP stdio mode.
+
+## Runtime Contract
+
+- Binary name: `nushell-mcp`.
+- MCP server name: `nushell-mcp`.
+- Transport: stdio.
+- Logging: stderr only in MCP mode.
+- Nushell executable resolution:
+  1. Tool-level `nu_path` argument when available.
+  2. `NUSHELL_MCP_NU_PATH`.
+  3. `nu` from `PATH`.
+- Default timeout: 30 seconds.
+- Maximum timeout: 120 seconds.
+- Default per-stream output capture limit: 1 MiB.
+- Maximum per-stream output capture limit: 4 MiB.
+
+## Tools
+
+### `nu_version`
+
+Checks Nushell availability by running `nu --version`.
+
+Input:
+
+```json
+{
+  "nu_path": "optional path to nu or nu.exe"
+}
+```
+
+Output:
+
+```json
+{
+  "ok": true,
+  "exit_code": 0,
+  "signal": null,
+  "timed_out": false,
+  "duration_ms": 42,
+  "stdout": "0.100.0",
+  "stderr": "",
+  "stdout_truncated": false,
+  "stderr_truncated": false,
+  "command": {
+    "executable": "nu",
+    "args": ["--version"],
+    "cwd": "D:\\nushell-mcp"
+  },
+  "error": null
+}
+```
+
+### `nu_eval`
+
+Runs inline Nushell code using `nu --no-config-file --commands <command>`.
+
+Input:
+
+```json
+{
+  "command": "ls | length",
+  "cwd": "optional working directory",
+  "stdin": "optional stdin",
+  "timeout_ms": 30000,
+  "max_output_bytes": 1048576,
+  "nu_path": "optional path to nu or nu.exe"
+}
+```
+
+### `nu_script`
+
+Runs a Nushell script file using `nu --no-config-file <script_path> ...args`.
+
+Input:
+
+```json
+{
+  "script_path": "D:\\work\\task.nu",
+  "args": ["a", "b"],
+  "cwd": "optional working directory",
+  "stdin": "optional stdin",
+  "timeout_ms": 30000,
+  "max_output_bytes": 1048576,
+  "nu_path": "optional path to nu or nu.exe"
+}
+```
+
+## CLI Commands
+
+- `nushell-mcp`: start stdio MCP server.
+- `nushell-mcp --version`: print server version.
+- `nushell-mcp health --json`: print JSON health report without starting MCP mode.
+
+## Error Handling
+
+- Spawn failure returns `ok=false`, `exit_code=null`, and `error` with the OS error.
+- Timeout kills the child process, returns `ok=false`, `timed_out=true`, and preserves captured output.
+- Non-zero Nushell exit code returns `ok=false` and preserves stdout/stderr.
+- Invalid tool input returns an MCP invalid-params error before spawning Nushell.
+
+## Security Boundary
+
+This server intentionally executes arbitrary Nushell code. It is suitable only for trusted local clients and trusted workspaces. The implementation must avoid additional shell interpolation by invoking `nu` directly with argument vectors.
+
+## Verification Requirements
+
+- `cargo fmt --check`
+- `cargo test --all-targets`
+- `cargo clippy --all-targets -- -D warnings`
+- `cargo build --release`
+- Unit tests for argument building, timeout clamping, output truncation, non-zero exits, spawn errors, and timeout.
+- MCP smoke test that starts the release binary over stdio, initializes it, lists tools, and calls `nu_version` using a fake Nushell executable.

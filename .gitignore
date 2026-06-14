@@ -1,0 +1,18 @@
+/target/
+Cargo.lock
+*.pdb
+*.log
+.env
+.env.*
+!.env.example
+
+# Local agent/index state
+.codebase-memory/
+.opencode/memory.db*
+.opencode/vectors.usearch
+.opencode/tantivy/
+
+# Keep human-authored OpenCode plans.
+!.opencode/
+!.opencode/plans/
+!.opencode/plans/*.md
