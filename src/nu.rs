@@ -66,6 +66,16 @@ struct CapturedOutput {
     truncated: bool,
 }
 
+struct RunCommandContext {
+    executable: String,
+    args: Vec<String>,
+    cwd: String,
+    started: Instant,
+    timeout_ms: u64,
+    max_output_bytes: usize,
+    stdin: Option<String>,
+}
+
 pub fn resolve_nu_path(explicit: Option<&str>) -> String {
     explicit
         .filter(|value| !value.trim().is_empty())
@@ -131,13 +141,15 @@ pub async fn get_nu_version(nu_path: Option<String>) -> NuRunResult {
 
     run_command(
         command,
-        executable,
-        args,
-        cwd,
-        started,
-        5_000,
-        64 * 1024,
-        None,
+        RunCommandContext {
+            executable,
+            args,
+            cwd,
+            started,
+            timeout_ms: 5_000,
+            max_output_bytes: 64 * 1024,
+            stdin: None,
+        },
     )
     .await
 }
@@ -163,27 +175,20 @@ pub async fn run_nushell(options: NuRunOptions) -> NuRunResult {
 
     run_command(
         command,
-        executable,
-        args,
-        cwd,
-        started,
-        timeout_ms,
-        max_output_bytes,
-        options.stdin,
+        RunCommandContext {
+            executable,
+            args,
+            cwd,
+            started,
+            timeout_ms,
+            max_output_bytes,
+            stdin: options.stdin,
+        },
     )
     .await
 }
 
-async fn run_command(
-    mut command: Command,
-    executable: String,
-    args: Vec<String>,
-    cwd: String,
-    started: Instant,
-    timeout_ms: u64,
-    max_output_bytes: usize,
-    stdin: Option<String>,
-) -> NuRunResult {
+async fn run_command(mut command: Command, context: RunCommandContext) -> NuRunResult {
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(error) => {
@@ -192,15 +197,15 @@ async fn run_command(
                 exit_code: None,
                 signal: None,
                 timed_out: false,
-                duration_ms: started.elapsed().as_millis(),
+                duration_ms: context.started.elapsed().as_millis(),
                 stdout: String::new(),
                 stderr: String::new(),
                 stdout_truncated: false,
                 stderr_truncated: false,
                 command: NuCommandInfo {
-                    executable,
-                    args,
-                    cwd,
+                    executable: context.executable,
+                    args: context.args,
+                    cwd: context.cwd,
                 },
                 error: Some(error.to_string()),
             };
@@ -208,7 +213,7 @@ async fn run_command(
     };
 
     if let Some(mut child_stdin) = child.stdin.take() {
-        let input = stdin.unwrap_or_default();
+        let input = context.stdin.unwrap_or_default();
         tokio::spawn(async move {
             let _ = child_stdin.write_all(input.as_bytes()).await;
             let _ = child_stdin.shutdown().await;
@@ -217,19 +222,20 @@ async fn run_command(
 
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
-    let stdout_task = tokio::spawn(read_limited(stdout, max_output_bytes));
-    let stderr_task = tokio::spawn(read_limited(stderr, max_output_bytes));
+    let stdout_task = tokio::spawn(read_limited(stdout, context.max_output_bytes));
+    let stderr_task = tokio::spawn(read_limited(stderr, context.max_output_bytes));
     let mut timed_out = false;
 
-    let status = match tokio::time::timeout(Duration::from_millis(timeout_ms), child.wait()).await {
-        Ok(Ok(status)) => Some(status),
-        Ok(Err(_)) => None,
-        Err(_) => {
-            timed_out = true;
-            let _ = child.kill().await;
-            child.wait().await.ok()
-        }
-    };
+    let status =
+        match tokio::time::timeout(Duration::from_millis(context.timeout_ms), child.wait()).await {
+            Ok(Ok(status)) => Some(status),
+            Ok(Err(_)) => None,
+            Err(_) => {
+                timed_out = true;
+                let _ = child.kill().await;
+                child.wait().await.ok()
+            }
+        };
 
     let stdout = stdout_task.await.unwrap_or_else(|_error| CapturedOutput {
         text: String::new(),
@@ -246,15 +252,15 @@ async fn run_command(
         exit_code,
         signal: signal_text(&status),
         timed_out,
-        duration_ms: started.elapsed().as_millis(),
+        duration_ms: context.started.elapsed().as_millis(),
         stdout: stdout.text,
         stderr: stderr.text,
         stdout_truncated: stdout.truncated,
         stderr_truncated: stderr.truncated,
         command: NuCommandInfo {
-            executable,
-            args,
-            cwd,
+            executable: context.executable,
+            args: context.args,
+            cwd: context.cwd,
         },
         error: None,
     }

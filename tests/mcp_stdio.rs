@@ -56,7 +56,8 @@ fn read_response(stdout: &mut BufReader<std::process::ChildStdout>) -> Value {
     let mut line = String::new();
     stdout.read_line(&mut line).unwrap();
     assert!(!line.trim().is_empty(), "server closed stdout");
-    serde_json::from_str(&line).unwrap_or_else(|error| panic!("invalid JSON line {line:?}: {error}"))
+    serde_json::from_str(&line)
+        .unwrap_or_else(|error| panic!("invalid JSON line {line:?}: {error}"))
 }
 
 fn send(stdin: &mut ChildStdin, message: Value) {
@@ -123,6 +124,7 @@ fn stdio_initialize_lists_tools_and_calls_version() {
     );
     let listed = read_response(&mut stdout);
     assert_eq!(listed["id"], 2);
+    assert_no_boolean_schema_nodes(&listed["result"]["tools"]);
     let mut names = listed["result"]["tools"]
         .as_array()
         .unwrap()
@@ -154,4 +156,29 @@ fn stdio_initialize_lists_tools_and_calls_version() {
     drop(stdin);
     child.kill().ok();
     child.wait().ok();
+}
+
+fn assert_no_boolean_schema_nodes(value: &Value) {
+    match value {
+        Value::Object(map) => {
+            for (key, child) in map {
+                if matches!(
+                    key.as_str(),
+                    "inputSchema" | "properties" | "items" | "$defs"
+                ) {
+                    assert!(
+                        !matches!(child, Value::Bool(_)),
+                        "boolean schema node at {key}: {child}"
+                    );
+                }
+                assert_no_boolean_schema_nodes(child);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                assert_no_boolean_schema_nodes(item);
+            }
+        }
+        _ => {}
+    }
 }
