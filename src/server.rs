@@ -9,6 +9,7 @@ use rmcp::{
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::git;
 use crate::nu::{NuRunMode, NuRunOptions, get_nu_version, run_nushell};
 
 #[derive(Debug, Clone)]
@@ -68,6 +69,94 @@ pub struct NuScriptInput {
     pub max_output_bytes: Option<usize>,
     /// Optional Nushell executable path. Defaults to NUSHELL_MCP_NU_PATH or nu from PATH.
     pub nu_path: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct GitCwdInput {
+    /// Optional Git working directory. Defaults to the MCP server process directory.
+    pub cwd: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct GitStatusInput {
+    /// Optional Git working directory. Defaults to the MCP server process directory.
+    pub cwd: Option<String>,
+    /// Return porcelain output for machine parsing.
+    pub porcelain: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct GitDiffInput {
+    /// Optional Git working directory. Defaults to the MCP server process directory.
+    pub cwd: Option<String>,
+    /// Show staged diff with `--cached`.
+    pub staged: Option<bool>,
+    /// Optional ref to compare against, e.g. `main` or `HEAD~1`.
+    pub reference: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct GitLogInput {
+    /// Optional Git working directory. Defaults to the MCP server process directory.
+    pub cwd: Option<String>,
+    /// Number of commits to return. Defaults to 10.
+    pub count: Option<u64>,
+    /// Use compact one-line output. Defaults to true.
+    pub oneline: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct GitTreeInput {
+    /// Optional Git working directory. Defaults to the MCP server process directory.
+    pub cwd: Option<String>,
+    /// Number of commits to return. Defaults to 20.
+    pub count: Option<u64>,
+    /// Include all local and remote branches.
+    pub all: Option<bool>,
+    /// Optional start ref, e.g. `main` or `HEAD~5`.
+    pub reference: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct GitBranchInput {
+    /// Optional Git working directory. Defaults to the MCP server process directory.
+    pub cwd: Option<String>,
+    /// Branch action: `list`, `create`, or `switch`.
+    pub action: Option<String>,
+    /// Required for `create` and `switch`.
+    pub branch_name: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct GitCommitInput {
+    /// Optional Git working directory. Defaults to the MCP server process directory.
+    pub cwd: Option<String>,
+    /// Commit message. Use a <=72 char subject, blank line, then body.
+    pub message: String,
+    /// Optional files to stage. Defaults to `git add -A`.
+    pub files: Option<Vec<String>>,
+    /// Amend the previous commit.
+    pub amend: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct GitStashInput {
+    /// Optional Git working directory. Defaults to the MCP server process directory.
+    pub cwd: Option<String>,
+    /// Stash action: `list`, `push`, `pop`, or `drop`.
+    pub action: Option<String>,
+    /// Optional message for `push`.
+    pub message: Option<String>,
+    /// Stash index for `pop` or `drop`. Defaults to 0.
+    pub index: Option<u64>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct GitPrecommitReviewInput {
+    /// Optional Git working directory. Defaults to the MCP server process directory.
+    pub cwd: Option<String>,
+    /// Maximum staged diff characters to capture.
+    pub max_chars: Option<usize>,
 }
 
 #[tool_router(router = tool_router)]
@@ -139,6 +228,152 @@ impl NushellServer {
             })
             .await,
         )
+    }
+
+    #[tool(
+        name = "git_status",
+        description = "Get current Git repository status, with optional porcelain output."
+    )]
+    pub async fn git_status(
+        &self,
+        Parameters(input): Parameters<GitStatusInput>,
+    ) -> Result<CallToolResult, McpError> {
+        json_result(
+            git::git_status(
+                input.cwd.map(PathBuf::from),
+                input.porcelain.unwrap_or(false),
+            )
+            .await,
+        )
+    }
+
+    #[tool(
+        name = "git_diff",
+        description = "Show Git diff for unstaged, staged, or a ref."
+    )]
+    pub async fn git_diff(
+        &self,
+        Parameters(input): Parameters<GitDiffInput>,
+    ) -> Result<CallToolResult, McpError> {
+        json_result(
+            git::git_diff(
+                input.cwd.map(PathBuf::from),
+                input.staged.unwrap_or(false),
+                input.reference,
+            )
+            .await,
+        )
+    }
+
+    #[tool(name = "git_log", description = "Show recent Git commit history.")]
+    pub async fn git_log(
+        &self,
+        Parameters(input): Parameters<GitLogInput>,
+    ) -> Result<CallToolResult, McpError> {
+        json_result(
+            git::git_log(
+                input.cwd.map(PathBuf::from),
+                input.count,
+                input.oneline.unwrap_or(true),
+            )
+            .await,
+        )
+    }
+
+    #[tool(
+        name = "git_tree",
+        description = "Show Git commit graph with branch topology."
+    )]
+    pub async fn git_tree(
+        &self,
+        Parameters(input): Parameters<GitTreeInput>,
+    ) -> Result<CallToolResult, McpError> {
+        json_result(
+            git::git_tree(
+                input.cwd.map(PathBuf::from),
+                input.count,
+                input.all.unwrap_or(false),
+                input.reference,
+            )
+            .await,
+        )
+    }
+
+    #[tool(
+        name = "git_branch",
+        description = "List, create, or switch Git branches."
+    )]
+    pub async fn git_branch(
+        &self,
+        Parameters(input): Parameters<GitBranchInput>,
+    ) -> Result<CallToolResult, McpError> {
+        let action = input.action.unwrap_or_else(|| "list".to_owned());
+        if !matches!(action.as_str(), "list" | "create" | "switch") {
+            return Err(McpError::invalid_params(
+                "action must be one of: list, create, switch",
+                None,
+            ));
+        }
+        json_result(git::git_branch(input.cwd.map(PathBuf::from), action, input.branch_name).await)
+    }
+
+    #[tool(
+        name = "git_commit",
+        description = "Stage files and create a Git commit using a temporary message file."
+    )]
+    pub async fn git_commit(
+        &self,
+        Parameters(input): Parameters<GitCommitInput>,
+    ) -> Result<CallToolResult, McpError> {
+        if input.message.trim().is_empty() {
+            return Err(McpError::invalid_params("message must not be empty", None));
+        }
+        json_result(
+            git::git_commit(
+                input.cwd.map(PathBuf::from),
+                input.message,
+                input.files.unwrap_or_default(),
+                input.amend.unwrap_or(false),
+            )
+            .await,
+        )
+    }
+
+    #[tool(
+        name = "git_stash",
+        description = "Stash, pop, list, or drop Git stashes."
+    )]
+    pub async fn git_stash(
+        &self,
+        Parameters(input): Parameters<GitStashInput>,
+    ) -> Result<CallToolResult, McpError> {
+        let action = input.action.unwrap_or_else(|| "list".to_owned());
+        if !matches!(action.as_str(), "list" | "push" | "pop" | "drop") {
+            return Err(McpError::invalid_params(
+                "action must be one of: list, push, pop, drop",
+                None,
+            ));
+        }
+        json_result(
+            git::git_stash(
+                input.cwd.map(PathBuf::from),
+                action,
+                input.message,
+                input.index,
+            )
+            .await,
+        )
+    }
+
+    #[tool(
+        name = "git_precommit_review",
+        description = "Review staged changes before commit with a bounded staged diff."
+    )]
+    pub async fn git_precommit_review(
+        &self,
+        Parameters(input): Parameters<GitPrecommitReviewInput>,
+    ) -> Result<CallToolResult, McpError> {
+        json_result(git::git_precommit_review(input.cwd.map(PathBuf::from), input.max_chars).await)
     }
 }
 

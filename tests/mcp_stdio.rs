@@ -132,7 +132,22 @@ fn stdio_initialize_lists_tools_and_calls_version() {
         .map(|tool| tool["name"].as_str().unwrap().to_owned())
         .collect::<Vec<_>>();
     names.sort();
-    assert_eq!(names, vec!["nu_eval", "nu_script", "nu_version"]);
+    assert_eq!(
+        names,
+        vec![
+            "git_branch",
+            "git_commit",
+            "git_diff",
+            "git_log",
+            "git_precommit_review",
+            "git_stash",
+            "git_status",
+            "git_tree",
+            "nu_eval",
+            "nu_script",
+            "nu_version"
+        ]
+    );
 
     send(
         &mut stdin,
