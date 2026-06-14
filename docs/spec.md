@@ -126,6 +126,22 @@ Inspired by `git-opencode-plugin`, these tools wrap common Git workflows with qu
 - `nushell-mcp`: start stdio MCP server.
 - `nushell-mcp --version`: print server version.
 - `nushell-mcp health --json`: print JSON health report without starting MCP mode.
+- `nushell-mcp update --json`: print a machine-readable update report that identifies the current binary, recommended install path, GitHub release URL, and the PowerShell updater command.
+
+## Install and Update
+
+- `install.ps1` installs or updates `nushell-mcp.exe`.
+- Default install/update downloads a GitHub Release asset from `stevenke1981/nushell-mcp`.
+- `install.ps1 -FromSource` builds from the current checkout and installs the local release binary.
+- Stable install path: `%USERPROFILE%\.config\nushell-mcp\bin\nushell-mcp.exe`.
+- If the stable executable is locked, install side-by-side as `nushell-mcp-<version>.exe` and report the actual path.
+- The updater must emit JSON when called with `-Json`.
+
+## OpenCode Plugin Packaging
+
+The repo ships an OpenCode Git tools plugin under `opencode-plugins/nushell-mcp-git-tools`.
+
+Human-facing docs must explain install/verify/uninstall. Agent-facing docs must explicitly tell agents when to prefer `gitStatus`, `gitDiff`, `gitLog`, `gitTree`, `gitBranch`, `gitCommit`, `gitStash`, and `gitPrecommitReview` over raw shell git.
 
 ## Error Handling
 
@@ -147,3 +163,5 @@ This server intentionally executes arbitrary Nushell code. It is suitable only f
 - Unit tests for argument building, timeout clamping, output truncation, non-zero exits, spawn errors, and timeout.
 - MCP smoke test that starts the release binary over stdio, initializes it, lists tools, and calls `nu_version` using a fake Nushell executable.
 - MCP smoke test must assert the full tool set and verify OpenCode-compatible JSON schemas.
+- `install.ps1 -FromSource -Json` emits valid JSON and an installed binary path.
+- `nushell-mcp update --json` emits valid JSON.

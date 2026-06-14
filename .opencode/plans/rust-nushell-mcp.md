@@ -35,6 +35,9 @@
 9. `feat(git): add git workflow tools`
 10. `feat(nu): add nushell convenience tools`
 11. `docs: document expanded tool set`
+12. `feat(update): add install and update workflow`
+13. `feat(opencode): package git tools plugin`
+14. `docs: document update and opencode plugin usage`
 
 ## Addendum: Reference Plugin Feature Import
 
@@ -100,6 +103,37 @@ Feature mapping:
 - [ ] Run `scripts/mcp_smoke.ps1` against release binary.
 - [ ] Run `rust-rmcp-mcp-server/scripts/opencode_tools_list_smoke.ps1` against release binary.
 - [ ] Commit: `docs: document expanded tool set`
+
+## Task 10: Add Update Workflow
+
+**Files:**
+- Create: `src/update.rs`
+- Modify: `src/lib.rs`
+- Modify: `src/main.rs`
+- Create: `install.ps1`
+- Modify: `README.md`
+
+- [ ] Add `nushell-mcp update --json` to emit current version, current executable, stable install path, GitHub repo, latest release URL, and the `install.ps1 -Json` command.
+- [ ] Add `install.ps1` with default release-download update and `-FromSource` local build/install mode.
+- [ ] In `-Json` mode, installer must return `ok`, `version`, `installedPath`, `source`, and `restartRequired`.
+- [ ] Verify `nushell-mcp update --json` parses as JSON.
+- [ ] Verify `install.ps1 -FromSource -SkipBuild -Json` installs the existing release binary.
+- [ ] Commit: `feat(update): add install and update workflow`
+
+## Task 11: Package Git Tools as OpenCode Plugin
+
+**Files:**
+- Create: `opencode-plugins/nushell-mcp-git-tools/package.json`
+- Create: `opencode-plugins/nushell-mcp-git-tools/src/index.ts`
+- Create: `opencode-plugins/nushell-mcp-git-tools/commands/git-status.md`
+- Create: `opencode-plugins/nushell-mcp-git-tools/commands/git-commit.md`
+- Create: `opencode-plugins/nushell-mcp-git-tools/README.md`
+
+- [ ] Package the Git workflow tool set as an OpenCode plugin with tools `gitStatus`, `gitDiff`, `gitLog`, `gitTree`, `gitBranch`, `gitCommit`, `gitStash`, and `gitPrecommitReview`.
+- [ ] Include human README sections for install, verify, and troubleshooting.
+- [ ] Include agent README section with decision table and commit workflow.
+- [ ] Run TypeScript typecheck for the plugin.
+- [ ] Commit: `feat(opencode): package git tools plugin`
 
 ## Task 1: Initialize Rust Crate Metadata
 
