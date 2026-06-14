@@ -11,6 +11,9 @@
 .opencode/vectors.usearch
 .opencode/tantivy/
 
+# Template artifact (literal variable name, not expanded)
+/${PROJECT_ROOT}/
+
 # Keep human-authored OpenCode plans.
 !.opencode/
 !.opencode/plans/
