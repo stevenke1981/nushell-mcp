@@ -129,15 +129,25 @@ pub async fn get_nu_version(nu_path: Option<String>) -> NuRunResult {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    run_command(command, executable, args, cwd, started, 5_000, 64 * 1024, None).await
+    run_command(
+        command,
+        executable,
+        args,
+        cwd,
+        started,
+        5_000,
+        64 * 1024,
+        None,
+    )
+    .await
 }
 
 pub async fn run_nushell(options: NuRunOptions) -> NuRunResult {
     let executable = resolve_nu_path(options.nu_path.as_deref());
     let args = build_nu_args(&options.mode);
-    let cwd_path = options.cwd.unwrap_or_else(|| {
-        env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
-    });
+    let cwd_path = options
+        .cwd
+        .unwrap_or_else(|| env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
     let cwd = cwd_path.to_string_lossy().to_string();
     let timeout_ms = clamp_timeout_ms(options.timeout_ms);
     let max_output_bytes = clamp_max_output_bytes(options.max_output_bytes);
