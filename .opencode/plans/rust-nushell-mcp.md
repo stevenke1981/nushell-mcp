@@ -129,11 +129,11 @@ Feature mapping:
 - Create: `opencode-plugins/nushell-mcp-git-tools/commands/git-commit.md`
 - Create: `opencode-plugins/nushell-mcp-git-tools/README.md`
 
-- [ ] Package the Git workflow tool set as an OpenCode plugin with tools `gitStatus`, `gitDiff`, `gitLog`, `gitTree`, `gitBranch`, `gitCommit`, `gitStash`, and `gitPrecommitReview`.
-- [ ] Include human README sections for install, verify, and troubleshooting.
-- [ ] Include agent README section with decision table and commit workflow.
-- [ ] Run TypeScript typecheck for the plugin.
-- [ ] Commit: `feat(opencode): package git tools plugin`
+- [x] Package the Git workflow tool set as an OpenCode plugin with tools `gitStatus`, `gitDiff`, `gitLog`, `gitTree`, `gitBranch`, `gitCommit`, `gitStash`, and `gitPrecommitReview`.
+- [x] Include human README sections for install, verify, and troubleshooting.
+- [x] Include agent README section with decision table and commit workflow.
+- [x] Run TypeScript typecheck for the plugin.
+- [x] Commit: `feat(opencode): package git tools plugin`
 
 ## Task 1: Initialize Rust Crate Metadata
 

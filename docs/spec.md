@@ -143,6 +143,8 @@ The repo ships an OpenCode Git tools plugin under `opencode-plugins/nushell-mcp-
 
 Human-facing docs must explain install/verify/uninstall. Agent-facing docs must explicitly tell agents when to prefer `gitStatus`, `gitDiff`, `gitLog`, `gitTree`, `gitBranch`, `gitCommit`, `gitStash`, and `gitPrecommitReview` over raw shell git.
 
+The plugin must invoke `git` with argument vectors, suppress noisy Windows CRLF conversion warnings, and use temporary commit message files rather than shell-interpolated `git commit -m` commands.
+
 ## Error Handling
 
 - Spawn failure returns `ok=false`, `exit_code=null`, and `error` with the OS error.
